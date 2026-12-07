@@ -2,65 +2,68 @@
 emeka_options.py - Distribution and volunteer menu options (options 6-10).
 Owner: Emeka Sha
 
-Each function takes an open connection, asks the user for its inputs with
-the ui.ask_* helpers, and runs parameterized SQL through db.query / db.execute
-/ db.transaction. See dina_options.search_inventory for a finished example.
+Each option is a `run(conn, **values)` function plus a `register(...)` call
+that describes its form. The form values arrive already validated (see
+web.py); the SQL must bind every one of them with "?" placeholders.
+See search_inventory in dina_options.py for a finished example.
 """
 
+from flask import Blueprint
+
 import db
-import ui
+from web import Field, Result, bank_choices, choices, register
+
+bp = Blueprint("emeka", __name__)
+SECTION = "Distributions and volunteers"
+OWNER = "Emeka"
 
 
-def schedule_distribution(conn):
-    """6. Schedule a distribution and pick items.
+# ---------------------------------------------------------------------------
+# 6-10. Not built yet. Replace run=None with a function and add fields.
+# ---------------------------------------------------------------------------
+register(
+    bp, 6, SECTION, "Schedule a distribution",
+    sql_type="INSERT · trigger · transaction",
+    description="Inputs: food bank, recipient, date, method (Pickup / "
+                "Delivery / Mobile Pantry) and the items (inventory record, "
+                "quantity). INSERT into Distribution with status 'Scheduled', "
+                "then INSERT into Includes per item, in one db.transaction(). "
+                "trg_IncludesCheckStock refuses short stock or another bank's "
+                "items; trg_IncludesTakeStock subtracts the units.",
+    owner=OWNER,
+)
 
-    SQL type: INSERT into Distribution (status 'Scheduled'), then INSERT into
-              Includes for each item, inside one db.transaction().
-              trg_IncludesCheckStock refuses items that are short or from
-              another bank; trg_IncludesTakeStock subtracts the units.
-    Inputs:   bank_id, recipient_id, date, method (Pickup / Delivery /
-              Mobile Pantry), then repeated (inventory_id, quantity).
-              Show that bank's in-stock items soonest-expiring first.
-    """
-    print("\n  Not built yet.\n")
+register(
+    bp, 7, SECTION, "Assign a volunteer",
+    sql_type="INSERT",
+    description="Inputs: a Scheduled distribution, volunteer, role (Driver / "
+                "Coordinator / Loader) and hours. INSERT INTO Staffs.",
+    owner=OWNER,
+)
 
+register(
+    bp, 8, SECTION, "Complete or cancel a distribution",
+    sql_type="UPDATE / DELETE · trigger",
+    description="Inputs: a Scheduled distribution and an action. Complete: "
+                "UPDATE Distribution SET status = 'Completed'. Cancel: DELETE "
+                "its Includes rows (trg_IncludesReturnStock puts the units "
+                "back), its Staffs rows, then the Distribution, in one "
+                "db.transaction().",
+    owner=OWNER,
+)
 
-def assign_volunteer(conn):
-    """7. Assign a volunteer to a distribution.
+register(
+    bp, 9, SECTION, "Volunteer hour rankings",
+    sql_type="SELECT · CTE + DENSE_RANK",
+    description="Input: food bank (optional). CTE summing hours per volunteer "
+                "from Staffs, ranked with DENSE_RANK().",
+    owner=OWNER,
+)
 
-    SQL type: INSERT INTO Staffs (volunteer_id, distribution_id, role, hours).
-    Inputs:   distribution_id (Scheduled ones), volunteer_id,
-              role (Driver / Coordinator / Loader), hours.
-    """
-    print("\n  Not built yet.\n")
-
-
-def complete_or_cancel_distribution(conn):
-    """8. Mark a distribution Completed, or cancel it.
-
-    SQL type: UPDATE Distribution SET status = 'Completed' WHERE ... ; or
-              DELETE its Includes rows (trg_IncludesReturnStock puts the
-              units back), its Staffs rows, then the Distribution row,
-              inside one db.transaction().
-    Inputs:   distribution_id (Scheduled ones), action.
-    """
-    print("\n  Not built yet.\n")
-
-
-def volunteer_rankings(conn):
-    """9. Volunteer hour rankings.
-
-    SQL type: CTE + DENSE_RANK() over SUM(hours) from Staffs.
-    Inputs:   bank_id (optional, Enter = all banks).
-    """
-    print("\n  Not built yet.\n")
-
-
-def food_bank_report(conn):
-    """10. Food bank distribution report.
-
-    SQL type: aggregate SELECT on the DistributionSummary view
-              (COUNT, SUM(total_units), GROUP BY food bank / status).
-    Inputs:   start date and end date.
-    """
-    print("\n  Not built yet.\n")
+register(
+    bp, 10, SECTION, "Food bank distribution report",
+    sql_type="SELECT · view + aggregate",
+    description="Inputs: start and end date. DistributionSummary view with "
+                "COUNT and SUM(total_units), grouped by food bank and status.",
+    owner=OWNER,
+)

@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block head %}
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="{{ url_for('static', filename='assets/moments/moments.js') }}">
+<link rel="modulepreload" href="{{ url_for('static', filename='assets/moments/lib.js') }}">
+<link rel="modulepreload" href="{{ url_for('static', filename='assets/moments/pinned-chapters/moment.js') }}">
+{% endblock %}
+
+{% macro chip(label, days) -%}
+  {%- if label == 'Use Soon' -%}<span class="d-chip d-chip--low">{{ days }} days left</span>
+  {%- elif label == 'Expired' -%}<span class="d-chip d-chip--out">Expired</span>
+  {%- else -%}<span class="d-chip">Good</span>{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Pantry tracking for Merced County food banks</h1>
+        <p class="hero__lead">FoodRoute logs what donors bring, flags food in its last two weeks and books it out to households. {{ "{:,}".format(units) }} units sit on the shelves of {{ banks }} food banks today.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="{{ url_for('dina.option_1') }}">Search the stock<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#operations">See all ten tasks</a>
+        </div>
+        <p class="hero__proof">{{ pending }} donations wait to be received and {{ scheduled }} deliveries are booked.</p>
+      </div>
+
+      <div class="hero__art span-6 start-7" role="img" aria-label="FoodRoute's inventory for {{ bank_name }}, soonest date first, beside a card of food flagged to go out first">
+        <div class="ly-piece ly-piece--main d-win" aria-hidden="true">
+          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>FoodRoute &middot; {{ bank_name }}</span></div>
+          <div class="d-win__body">
+            <div class="d-side">
+              <span><i></i>Overview</span><span class="is-on"><i></i>Inventory</span><span><i></i>Donations</span><span><i></i>Deliveries</span><span><i></i>Volunteers</span>
+              <span class="d-side__label">Food banks</span>
+              {% for b in banks_list %}<span><i></i>{{ b[0].split(' ')[0] }}</span>{% endfor %}
+            </div>
+            <div class="d-main">
+              <div class="d-main__head"><p class="d-main__title">Inventory</p><span class="d-btn">Record donation</span></div>
+              <div class="d-tabs"><span class="is-on">In stock {{ tabs[0] }}</span><span>Use soon {{ tabs[1] or 0 }}</span><span>Expired {{ tabs[2] or 0 }}</span></div>
+              <div class="d-rows">
+                {% for r in stock %}
+                  <div class="d-row">
+                    <span class="d-thumb d-thumb--{{ r['category']|lower|replace(' ', '-') }}"></span>
+                    <div><b>{{ r['food_item'] }}</b><small>{{ r['category'] }} &middot; {{ r['storage_location'] }}</small></div>
+                    <span class="num">{{ r['quantity'] }} {{ r['unit'] }}</span>
+                    {{ chip(r['label'], r['days_left']) }}
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
+          <div class="d-card__row"><p class="d-card__title">Send out first</p><span class="d-chip d-chip--low" data-step data-step-at="3">Flagged</span></div>
+          {% for s in soon %}
+            <div class="d-note__line" data-step><i class="warn">!</i><span><b>{{ s['food_item'] }}</b> at {{ s['food_bank'] }}, {{ s['days_left'] }} days</span></div>
+          {% endfor %}
+          <div class="d-note__line" data-step><i>&#10003;</i><span><b>{{ use_soon }} items</b> inside 14 days</span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="operations" style="--hm: 2" aria-labelledby="ops-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="ops-h">Ten jobs a food bank does each week. <span class="muted">Each one is its own page.</span></h2>
+      </div>
+      {% set group_heads = [("Food coming in", "Donations, shelves and the donors behind them."),
+                            ("Food going out", "Deliveries, the volunteers who run them and the reports after.")] %}
+      {% set blurbs = {
+        1: "What one pantry has on its shelves, soonest date first.",
+        2: "Everything that runs out of date in the next few days.",
+        3: "Log a drop-off: who gave it, where, and every item in it.",
+        4: "Check in a pending donation and shelve its items.",
+        5: "What each donor has given, and who gives the most.",
+        6: "Book food out to a household for pickup or delivery.",
+        7: "Put a driver, loader or coordinator on a delivery.",
+        8: "Close out a delivery, or call it off and restock.",
+        9: "Who has put in the most hours, at one pantry or all.",
+        10: "Deliveries and units handed out, per pantry, by date."
+      } %}
+      <div class="grid grid--top">
+        {% for section, items in menu_sections %}
+          <div class="ops-group span-6">
+            <h3 class="ops-group__head">{{ group_heads[loop.index0][0] }}</h3>
+            <p class="ops-group__lede">{{ group_heads[loop.index0][1] }}</p>
+            <ul class="ops-list">
+              {% for item in items %}
+                <li>
+                  <a class="ops-row {% if not item.built %}ops-row--soon{% endif %}" href="{{ url_for(item.endpoint) }}">
+                    <span class="ops-row__text">
+                      <span class="ops-row__title">{{ item.title }}</span>
+                      <span class="ops-row__blurb">{{ blurbs[item.number] }}</span>
+                    </span>
+                    {% if item.built %}
+                      <span class="ops-row__go">Open<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></span>
+                    {% else %}
+                      <span class="ops-row__soon">In progress, {{ item.owner }}</span>
+                    {% endif %}
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="flow" style="--h: 2" data-moment="pinned-chapters" aria-labelledby="flow-h">
+    <div class="wrap mo-pc__grid">
+      <div class="mo-pc__text">
+        <h2 id="flow-h">How a can of beans moves through FoodRoute</h2>
+        <ol class="mo-pc__steps">
+          <li class="mo-pc__step">
+            <h3>Drop-off at the food bank</h3>
+            <p>The donation is logged as pending. When staff mark it received, a trigger copies every item onto the shelf.</p>
+            <figure class="mo-pc__visual flow-visual">
+              <div class="d-card flow-card">
+                <div class="d-card__row"><p class="d-card__title">Donation 22</p><span class="d-chip">Received</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span><b>trg_DonationReceived</b> ran</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span><b>3 items</b> added to Inventory</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span>Shelved in the <b>Receiving Area</b></span></div>
+              </div>
+            </figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Days left on the shelf</h3>
+            <p>The InventoryDetails view works out the days left each morning and marks food inside 14 days to go out first.</p>
+            <figure class="mo-pc__visual flow-visual">
+              <div class="d-card flow-card">
+                <div class="d-card__row"><p class="d-card__title">InventoryDetails</p><span class="d-chip d-chip--low">Use soon</span></div>
+                <div class="d-note__line"><i class="warn">!</i><span><b>Expired</b> before today</span></div>
+                <div class="d-note__line"><i class="warn">!</i><span><b>Use soon</b> within 14 days</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span><b>Good</b> after that</span></div>
+              </div>
+            </figure>
+          </li>
+          <li class="mo-pc__step">
+            <h3>Delivery to a household</h3>
+            <p>Booking a delivery takes the cans off the shelf. Ask for more than the shelf holds and the database refuses.</p>
+            <figure class="mo-pc__visual flow-visual">
+              <div class="d-card flow-card">
+                <div class="d-card__row"><p class="d-card__title">Delivery 16</p><span class="d-chip">Scheduled</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span><b>4 cans</b> taken by trg_IncludesTakeStock</span></div>
+                <div class="d-note__line"><i class="warn">!</i><span><b>9,999 cans</b> refused: not enough in stock</span></div>
+                <div class="d-note__line"><i>&#10003;</i><span>Driver and loader assigned</span></div>
+              </div>
+            </figure>
+          </li>
+        </ol>
+      </div>
+      <div class="mo-pc__visuals frame flow-frame"></div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block close_id %}close-h{% endblock %}
+{% block close %}
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Search the stock</h2><p class="t-lead">Pick a food bank and see what to send out first.</p></div>
+        <a class="btn btn--primary" href="{{ url_for('dina.option_1') }}">Search the stock<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">FoodRoute</p>
+    </div>
+{% endblock %}

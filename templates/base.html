@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}FoodRoute: donation and pantry tracking for Merced County food banks{% endblock %}</title>
+<meta name="description" content="{% block description %}Log donations, catch food before its date and book it out to households, across five food banks on one SQLite database.{% endblock %}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FoodRoute: donation and pantry tracking for Merced County food banks">
+<meta property="og:description" content="Log donations, catch food before its date and book it out to households.">
+<meta property="og:image" content="{{ url_for('static', filename='share.jpg') }}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<meta name="theme-color" content="#f4efe4">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<!-- look: kraft-paper ground, warm near-black ink and one produce-green accent (the cardboard
+     boxes and fresh food a pantry hands out), type Fraunces + Figtree (a soft food-brand serif with a
+     plain sans for tables; JetBrains Mono only for the SQL), hero collage, nav-centre, close-word, footer-columns,
+     rhythm surface-pairs, buttons tonal, mark stack, moment pinned-chapters (home). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Figtree:wght@400..600&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/system.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/ui/cards.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/motion/motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/layout/layout.css') }}">
+<style>
+:root {
+  --p-bg: #f4efe4; --p-surface: #e9e2d3; --p-ink: #1f1c17; --p-muted: #665f52;
+  --p-accent: #2f5d3a; --p-accent-ink: #f4efe4; --p-action: #2f5d3a; --p-action-ink: #f4efe4;
+  --p-inv-bg: #1f1c17; --p-inv-surface: #2b2823; --p-inv-ink: #f4efe4; --p-inv-muted: #9b978e;
+  --p-inv-accent: #f4efe4; --p-inv-accent-ink: #1f1c17; --p-inv-action: #f4efe4; --p-inv-action-ink: #1f1c17;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-text: "Figtree", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.02em;
+  --display-tracking-xl: -0.028em;
+  --display-axes: 'SOFT' 30, 'WONK' 0;
+}
+</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% set inventory_items = menu_sections[0][1] if menu_sections else [] %}
+{% set distribution_items = menu_sections[1][1] if menu_sections|length > 1 else [] %}
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="{{ url_for('home') }}"><span class="mark" data-mark="stack" aria-hidden="true"></span>FoodRoute</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="{{ url_for('dina.option_1') }}">Stock <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-4">
+              <p class="t-label">Donations and inventory</p>
+              {% for item in inventory_items %}
+                <a href="{{ url_for(item.endpoint) }}">{{ item.title }}<span>{{ item.sql_type }}</span></a>
+              {% endfor %}
+            </div>
+            <div class="menu-col span-4">
+              <p class="t-label">Distributions and volunteers</p>
+              {% for item in distribution_items %}
+                <a href="{{ url_for(item.endpoint) }}">{{ item.title }}<span>{{ item.sql_type }}</span></a>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('dina.option_3') }}" {% if option is defined and option.number in (3, 4, 5) %}aria-current="page"{% endif %}>Donations</a></div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('emeka.option_6') }}" {% if option is defined and option.number in (6, 8, 10) %}aria-current="page"{% endif %}>Distributions</a></div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('emeka.option_9') }}" {% if option is defined and option.number in (7, 9) %}aria-current="page"{% endif %}>Volunteers</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="{{ url_for('dina.option_1') }}">Search stock</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="{% block close_id %}foot-h{% endblock %}">
+  <div class="wrap">
+    {% block close %}{% endblock %}
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="{{ url_for('home') }}"><span class="mark" data-mark="stack" aria-hidden="true"></span>FoodRoute</a>
+          <p class="footer__lede" id="foot-h">Donations, stock and deliveries for five food banks, on one SQLite database.</p>
+        </div>
+        <div class="span-4 start-6 footer__col">
+          <h3>Donations and inventory</h3>
+          <ul>{% for item in inventory_items %}<li><a href="{{ url_for(item.endpoint) }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+        <div class="span-3 start-10 footer__col">
+          <h3>Distributions</h3>
+          <ul>{% for item in distribution_items %}<li><a href="{{ url_for(item.endpoint) }}">{{ item.title }}</a></li>{% endfor %}</ul>
+        </div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 FoodRoute &middot; CSE 111 project by Emeka Sha and Dina Seoudi</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="{{ url_for('static', filename='assets/system.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='assets/motion/motion.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='assets/layout/layout.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ option.title }}: FoodRoute{% endblock %}
+{% block description %}{{ option.title }} across FoodRoute's food banks.{% endblock %}
+
+{% macro cell(column, v) -%}
+  {%- if column in ('label', 'status') and v -%}
+    {%- set kind = {'Expired': 'out', 'Rejected': 'out', 'Use Soon': 'low', 'Pending': 'low', 'Scheduled': 'low'}.get(v, '') -%}
+    <td><span class="d-chip {% if kind %}d-chip--{{ kind }}{% endif %}">{{ 'Use soon' if v == 'Use Soon' else ('Good' if v == 'OK' else v) }}</span></td>
+  {%- elif v is number -%}
+    <td class="num">{{ v }}</td>
+  {%- else -%}
+    <td>{{ v if v is not none else '' }}</td>
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+  <section class="section op" aria-labelledby="op-h">
+    <div class="wrap">
+      <div class="op-head">
+        <p class="op-head__crumb">{{ option.section }}</p>
+        <h1 id="op-h">{{ option.title }}</h1>
+        <p class="t-lead measure">{{ option.description }}</p>
+        <p class="op-head__sql"><span class="mono">{{ option.sql_type }}</span></p>
+      </div>
+
+      {% if not option.built %}
+        <div class="card op-planned">
+          <h2 class="op-planned__h">Planned, not built yet</h2>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name">Built by</span><span class="rows__value">{{ option.owner }}</span></li>
+            <li><span class="rows__name">SQL</span><span class="rows__value mono">{{ option.sql_type }}</span></li>
+          </ul>
+        </div>
+      {% else %}
+        <div class="grid grid--top op-body">
+          {% set wide = fields|selectattr('group')|list|length > 0 %}
+          {% set writes = not option.sql_type.startswith('SELECT') %}
+          <form method="post" class="form card op-form {{ 'op-form--wide span-12' if wide else 'span-4' }}" novalidate>
+            <h2 class="op-form__h">{{ 'Details' if writes else 'Filters' }}</h2>
+            {% for f in fields %}
+              {% set err = errors.get(f.name) %}
+              {% if f.group and (loop.first or loop.previtem.group != f.group) %}
+                <p class="op-form__group">{{ f.group }}</p>
+              {% endif %}
+              {% if f.kind == 'checkbox' %}
+                <label class="op-check field--full">
+                  <input type="checkbox" name="{{ f.name }}" {% if values.get(f.name) %}checked{% endif %}>
+                  <span>{{ f.label }}</span>
+                </label>
+              {% else %}
+                <div class="field {{ '' if wide else 'field--full' }}">
+                  <label for="f-{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">(optional)</span>{% endif %}</label>
+                  {% if f.kind == 'select' %}
+                    <select id="f-{{ f.name }}" name="{{ f.name }}" {% if f.required %}required data-error="Choose a {{ f.label|lower }}."{% endif %}
+                            {% if err %}aria-invalid="true" aria-describedby="e-{{ f.name }}"{% endif %}>
+                      <option value="">{{ f.blank_label }}</option>
+                      {% for value, label in f.choices %}
+                        <option value="{{ value }}" {% if values.get(f.name) is not none and values.get(f.name)|string == value|string %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  {% else %}
+                    <input id="f-{{ f.name }}" name="{{ f.name }}"
+                           type="{{ {'date': 'date'}.get(f.kind, 'text') }}"
+                           {% if f.kind in ('int', 'float') %}inputmode="{{ 'numeric' if f.kind == 'int' else 'decimal' }}"{% endif %}
+                           {% if f.required %}required data-error="Fill in {{ f.label|lower }}."{% endif %}
+                           {% if err %}aria-invalid="true" aria-describedby="e-{{ f.name }}"{% endif %}
+                           value="{{ values.get(f.name) if values.get(f.name) is not none else '' }}">
+                  {% endif %}
+                  {% if f.help %}<p class="t-small muted">{{ f.help }}</p>{% endif %}
+                  {% if err %}<p class="field__error" id="e-{{ f.name }}">{{ f.label }}: {{ err }}</p>{% endif %}
+                </div>
+              {% endif %}
+            {% endfor %}
+            <div class="btn-row">
+              <button class="btn btn--primary" type="submit">{{ option.action or 'Show results' }}</button>
+            </div>
+            <p class="form__status" data-form-status>{% if errors %}{{ errors|length }} field{{ '' if errors|length == 1 else 's' }} to fix.{% endif %}</p>
+          </form>
+
+          <div class="op-results {{ 'span-12' if wide else 'span-8' }}">
+            {% if error %}
+              <div class="op-alert op-alert--error" role="alert">{{ error }}</div>
+            {% endif %}
+            {% if result and result.message %}
+              <div class="op-alert" role="status">
+                <p>{{ result.message }}</p>
+                {% if result.next_url %}
+                  <a class="btn btn--secondary op-alert__next" href="{{ result.next_url }}">{{ result.next_label }}<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            {% if result and result.columns is not none %}
+              <div class="d-win op-win">
+                <div class="d-win__bar op-win__bar"><span>Results</span><span class="op-win__count">{{ result.rows|length }} row{{ '' if result.rows|length == 1 else 's' }}</span></div>
+                {% if result.rows %}
+                  <div class="op-table-wrap">
+                    <table class="op-table">
+                      <thead><tr>{% for c in result.columns %}<th scope="col">{{ c|replace('_', ' ')|capitalize }}</th>{% endfor %}</tr></thead>
+                      <tbody>
+                        {% for row in result.rows %}
+                          <tr>{% for v in row %}{{ cell(result.columns[loop.index0], v) }}{% endfor %}</tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                {% else %}
+                  <p class="op-empty">{{ result.empty_message }}</p>
+                {% endif %}
+              </div>
+            {% elif not error %}
+              <div class="op-idle">
+                {% if writes %}<p>Fill in the details and press <b>{{ option.action }}</b>. What was saved appears here, with the SQL that saved it underneath.</p>{% else %}<p>Set the filters and press <b>{{ option.action or 'Show results' }}</b>. The rows appear here, with the SQL that fetched them underneath.</p>{% endif %}
+              </div>
+            {% endif %}
+
+            {% if sql_log %}
+              <details class="op-sql" open>
+                <summary>The SQL that ran <span class="muted">({{ sql_log|length }} statement{{ '' if sql_log|length == 1 else 's' }}, values bound to each ?)</span></summary>
+                {% for sql, params in sql_log %}
+                  <pre class="op-sql__code"><code>{{ sql }}</code></pre>
+                  <p class="op-sql__params">Bound values <code>{{ params|list|tojson }}</code></p>
+                {% endfor %}
+              </details>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

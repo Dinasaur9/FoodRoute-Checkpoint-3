@@ -20,15 +20,36 @@ from pathlib import Path
 DB_PATH = Path(__file__).with_name("Checkpoint3-dbase.sqlite3")
 
 
-def connect(path=DB_PATH):
+class LoggingConnection(sqlite3.Connection):
+    """A normal sqlite3 connection that also remembers each statement it ran.
+
+    `log` holds (sql, params) pairs. The web page shows them under
+    "SQL that ran" so you can see the "?" placeholders and the values that
+    were bound to them separately.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.log = []
+
+    def execute(self, sql, params=()):
+        self.log.append((" ".join(sql.split()), tuple(params)))
+        return super().execute(sql, params)
+
+
+def connect(path=None):
     """Open the FoodRoute database with foreign keys enforced.
+
+    path defaults to DB_PATH, read at call time, so a test can point
+    db.DB_PATH at a copy of the database.
 
     Rows come back as sqlite3.Row, so columns can be read by name
     (row["name"]) as well as by position.
     """
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path or DB_PATH, factory=LoggingConnection)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
+    # Called on the base class so this setup line is not shown in the log.
+    sqlite3.Connection.execute(conn, "PRAGMA foreign_keys = ON")
     return conn
 
 
