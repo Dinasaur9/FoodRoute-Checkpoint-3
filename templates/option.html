@@ -51,11 +51,12 @@
                 <div class="field {{ '' if wide else 'field--full' }}">
                   <label for="f-{{ f.name }}">{{ f.label }}{% if not f.required %} <span class="muted">(optional)</span>{% endif %}</label>
                   {% if f.kind == 'select' %}
-                    <select id="f-{{ f.name }}" name="{{ f.name }}" {% if f.required %}required data-error="Choose a {{ f.label|lower }}."{% endif %}
+                    <select id="f-{{ f.name }}" name="{{ f.name }}" {% if f.filter_by %}data-filter-by="f-{{ f.filter_by }}"{% endif %} {% if f.required %}required data-error="Choose a {{ f.label|lower }}."{% endif %}
                             {% if err %}aria-invalid="true" aria-describedby="e-{{ f.name }}"{% endif %}>
                       <option value="">{{ f.blank_label }}</option>
-                      {% for value, label in f.choices %}
-                        <option value="{{ value }}" {% if values.get(f.name) is not none and values.get(f.name)|string == value|string %}selected{% endif %}>{{ label }}</option>
+                      {% for c in f.choices %}
+                        {% set value, label = c[0], c[1] %}
+                        <option value="{{ value }}" {% if c|length > 2 %}data-key="{{ c[2] }}"{% endif %} {% if values.get(f.name) is not none and values.get(f.name)|string == value|string %}selected{% endif %}>{{ label }}</option>
                       {% endfor %}
                     </select>
                   {% else %}
@@ -128,4 +129,22 @@
       {% endif %}
     </div>
   </section>
+  <script>
+    // A select with data-filter-by only shows the options whose data-key matches
+    // the other select's value (option 6: only the chosen food bank's shelf).
+    // The database trigger still checks it; this just stops easy mistakes.
+    document.querySelectorAll('select[data-filter-by]').forEach((sel) => {
+      const ctrl = document.getElementById(sel.dataset.filterBy);
+      if (!ctrl) return;
+      const apply = () => {
+        for (const opt of sel.options) {
+          if (!opt.value) continue;
+          opt.hidden = opt.disabled = !!ctrl.value && opt.dataset.key !== ctrl.value;
+        }
+        if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
+      };
+      ctrl.addEventListener('change', apply);
+      apply();
+    });
+  </script>
 {% endblock %}

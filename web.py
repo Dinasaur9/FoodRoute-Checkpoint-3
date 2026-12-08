@@ -58,6 +58,10 @@ class Field:
     default:  value shown when the page first opens ("today" for dates)
     group:    a small heading shown above the first field of each group
               (for example "Item 1"), so long forms stay readable
+    filter_by: for "select", the name of another select on the form. Each
+              choice is then (value, label, key), and the page only shows the
+              choices whose key matches what that other select is set to (for
+              example only the chosen food bank's shelf items)
     """
 
     name: str
@@ -70,6 +74,7 @@ class Field:
     blank_label: str = "Choose..."
     help: str = ""
     group: str = ""
+    filter_by: str = ""
 
 
 class UserError(Exception):
@@ -105,7 +110,7 @@ def validate(fields, form):
             elif f.kind == "date":
                 value = date.fromisoformat(raw).isoformat()
             elif f.kind == "select":
-                allowed = {str(v): v for v, _ in f.choices}
+                allowed = {str(c[0]): c[0] for c in f.choices}
                 if raw not in allowed:
                     raise ValueError
                 value = allowed[raw]
@@ -164,9 +169,13 @@ class Result:
 # Shared dropdown choices
 # ---------------------------------------------------------------------------
 def choices(conn, sql, params=()):
-    """Run a fixed SELECT that returns (value, label) pairs for a dropdown."""
+    """Run a fixed SELECT that returns (value, label) pairs for a dropdown.
+
+    A third column, if the SELECT has one, is kept as the key a filter_by
+    field matches on: (value, label, key).
+    """
     _, rows = db.query(conn, sql, params)
-    return [(r[0], r[1]) for r in rows]
+    return [tuple(r) for r in rows]
 
 
 def bank_choices(conn):
