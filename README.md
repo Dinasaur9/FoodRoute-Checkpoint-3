@@ -37,7 +37,7 @@ changes without touching it, make a copy first and restore it afterwards.
 | `emeka_options.py` | Menu options 6-10: distributions and volunteers (Emeka Sha). |
 | `templates/`, `static/` | HTML templates, CSS and JavaScript for the pages. |
 | `Checkpoint3-dbase.sqlite3` | The populated SQLite database. |
-| `Checkpoint3-script.sql` | The full SQL script: the 30 Checkpoint 2 statements with updated views and trigger, plus 3 new triggers. Changes are listed at the top. Some statements change data, so run it on a copy of the database. |
+| `Checkpoint3-script.sql` | SQL changes since Checkpoint 2 (updated views, new triggers). Run once on a copy of `Checkpoint2-dbase.sqlite3` to produce the Checkpoint 3 database. |
 | `Checkpoint3-slides.pptx` | Presentation slides. |
 | `Checkpoint3-specs.pdf` | Project design and specification. |
 | `Checkpoint3-contributions.pdf` | Contribution breakdown for each team member. |
