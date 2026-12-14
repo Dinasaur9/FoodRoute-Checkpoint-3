@@ -22,6 +22,7 @@ OWNER = "Dina"
 # 1. Search a food bank's inventory
 # ---------------------------------------------------------------------------
 def search_inventory_fields(conn):
+    """Form for option 1: a food bank, an optional category, and a zero-stock toggle."""
     categories = choices(
         conn, "SELECT DISTINCT category, category FROM FoodItem ORDER BY category"
     )
@@ -34,6 +35,7 @@ def search_inventory_fields(conn):
 
 
 def search_inventory(conn, bank_id, category, show_empty):
+    """Option 1: list one food bank's stock from the InventoryDetails view, soonest expiration first."""
     # "? IS NULL OR ..." makes the category filter optional.
     columns, rows = db.query(
         conn,
@@ -67,6 +69,7 @@ register(
 # 2. Items expiring within N days
 # ---------------------------------------------------------------------------
 def expiring_fields(conn):
+    """Form for option 2: days to look ahead, an optional food bank, and an expired-food toggle."""
     return [
         Field("days", "Days ahead", "int", minimum=1, default=7,
               help="Food whose date falls between today and this many days from now."),
@@ -77,6 +80,7 @@ def expiring_fields(conn):
 
 
 def expiring_items(conn, days, bank_id, include_expired):
+    """Option 2: list in-stock food whose expiration date falls within the next `days` days."""
     # The cutoff date is built inside SQLite from the bound number of days:
     # date('now', 'localtime', '+7 days'). The number is never pasted into SQL.
     columns, rows = db.query(
@@ -121,6 +125,7 @@ MAX_ITEMS = 4  # item rows on the form; a donation needs at least one
 
 
 def record_donation_fields(conn):
+    """Form for option 3: donor, food bank, date, and up to MAX_ITEMS item rows."""
     donors = choices(conn, "SELECT donor_id, name || ' (' || donor_type || ')' "
                            "FROM Donor ORDER BY name")
     items = choices(conn, "SELECT item_id, name || ', ' || unit FROM FoodItem ORDER BY name")
@@ -143,6 +148,10 @@ def record_donation_fields(conn):
 
 
 def record_donation(conn, donor_id, bank_id, donation_date, **item_values):
+    """Option 3: insert a pending Donation and its DonationItem rows in one transaction.
+
+    Raises UserError if an item row is half filled in or an item is listed twice.
+    """
     # Collect the item rows the user filled in, and check each is complete.
     items = []
     for n in range(1, MAX_ITEMS + 1):
@@ -210,6 +219,7 @@ register(
 # 4. Mark a donation as received
 # ---------------------------------------------------------------------------
 def receive_donation_fields(conn):
+    """Form for option 4: a dropdown of the donations that are still pending."""
     pending = choices(
         conn,
         """
@@ -228,6 +238,10 @@ def receive_donation_fields(conn):
 
 
 def receive_donation(conn, donation_id):
+    """Option 4: mark a pending donation received, then show the Inventory rows trg_DonationReceived added.
+
+    Raises UserError if the donation is no longer pending.
+    """
     _, before = db.query(conn, "SELECT COALESCE(MAX(inventory_id), 0) FROM Inventory")
 
     # The UPDATE fires trg_DonationReceived, which inserts one Inventory row
@@ -278,6 +292,7 @@ register(
 # 5. Donor history and totals
 # ---------------------------------------------------------------------------
 def donor_history_fields(conn):
+    """Form for option 5: an optional donor and an optional kind of donor."""
     donors = choices(conn, "SELECT donor_id, name FROM Donor ORDER BY name")
     types = choices(conn, "SELECT DISTINCT donor_type, donor_type FROM Donor ORDER BY 1")
     return [
@@ -289,6 +304,7 @@ def donor_history_fields(conn):
 
 
 def donor_history(conn, donor_id, donor_type):
+    """Option 5: one donor's donations, or, if no donor is picked, every donor ranked by units given."""
     if donor_id is not None:
         # One donor: each donation with its item count and units (GROUP BY donation).
         columns, rows = db.query(

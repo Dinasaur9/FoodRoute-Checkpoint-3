@@ -4,8 +4,8 @@ Owner: Emeka Sha
 
 Each option is a `run(conn, **values)` function plus a `register(...)` call
 that describes its form. The form values arrive already validated (see
-web.py); the SQL must bind every one of them with "?" placeholders.
-See search_inventory in dina_options.py for a finished example.
+web.py); the SQL binds every one of them with "?" placeholders.
+All five options are built.
 """
 
 import sqlite3
@@ -29,6 +29,7 @@ METHODS = ["Pickup", "Delivery", "Mobile Pantry"]
 
 
 def schedule_fields(conn):
+    """Form for option 6: food bank, household, date, method, and up to MAX_ITEMS shelf items."""
     recipients = choices(
         conn,
         "SELECT recipient_id, name || ' (household of ' || household_size || ')' "
@@ -70,6 +71,12 @@ def schedule_fields(conn):
 
 def schedule_distribution(conn, bank_id, recipient_id, distribution_date, method,
                           **item_values):
+    """Option 6: insert a Scheduled Distribution and its Includes rows in one transaction.
+
+    The Includes triggers check and deduct the stock; if any item is refused,
+    the whole distribution is rolled back. Raises UserError for a bad method,
+    a past date, a half-filled item row, or a duplicate item.
+    """
     if method not in METHODS:
         raise UserError("Choose Pickup, Delivery or Mobile Pantry.")
     if distribution_date < date.today().isoformat():
@@ -159,6 +166,7 @@ MAX_HOURS = 12  # one shift
 
 
 def assign_fields(conn):
+    """Form for option 7: a scheduled distribution, a volunteer, a role, and hours."""
     scheduled = choices(
         conn,
         """
@@ -187,6 +195,11 @@ def assign_fields(conn):
 
 
 def assign_volunteer(conn, distribution_id, volunteer_id, role, hours):
+    """Option 7: insert a Staffs row putting a volunteer on a scheduled distribution.
+
+    Raises UserError for a bad role, too many hours, a distribution that is no
+    longer scheduled, or a volunteer who is already on it.
+    """
     if role not in ROLES:
         raise UserError("Choose Driver, Coordinator or Loader.")
     if hours > MAX_HOURS:
@@ -260,6 +273,7 @@ ACTIONS = [
 
 
 def close_fields(conn):
+    """Form for option 8: a scheduled distribution and whether to complete or cancel it."""
     scheduled = choices(
         conn,
         """
@@ -280,6 +294,11 @@ def close_fields(conn):
 
 
 def close_distribution(conn, distribution_id, action):
+    """Option 8: complete a scheduled distribution (UPDATE) or cancel it (DELETE).
+
+    Cancelling deletes its Includes and Staffs rows and the distribution in one
+    transaction; trg_IncludesReturnStock puts the units back on the shelf.
+    """
     if action == "complete":
         # UPDATE: only a Scheduled distribution can be completed, so the
         # WHERE clause checks the status too. rowcount 0 means it wasn't.
@@ -375,6 +394,7 @@ register(
 # 9. Volunteer hour rankings
 # ---------------------------------------------------------------------------
 def ranking_fields(conn):
+    """Form for option 9: an optional food bank and a completed-only toggle."""
     return [
         Field("bank_id", "Food bank", "select", required=False,
               choices=bank_choices(conn), blank_label="All food banks"),
@@ -383,6 +403,7 @@ def ranking_fields(conn):
 
 
 def volunteer_rankings(conn, bank_id, completed_only):
+    """Option 9: rank volunteers by total hours with a CTE and DENSE_RANK."""
     # The CTE (WITH ...) adds up each volunteer's shifts and hours first; the
     # main query then ranks those totals. DENSE_RANK gives volunteers with the
     # same hours the same rank, and the next rank follows on with no gap
@@ -441,6 +462,7 @@ register(
 # 10. Food bank distribution report
 # ---------------------------------------------------------------------------
 def report_fields(conn):
+    """Form for option 10: optional start and end dates."""
     return [
         Field("start_date", "From", "date", required=False,
               help="Leave blank for no start date."),
@@ -450,6 +472,10 @@ def report_fields(conn):
 
 
 def distribution_report(conn, start_date, end_date):
+    """Option 10: one row per food bank summarizing its distributions in the date range.
+
+    Raises UserError if the start date is after the end date.
+    """
     if start_date and end_date and start_date > end_date:
         raise UserError("The start date is after the end date.")
 

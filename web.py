@@ -39,6 +39,7 @@ def get_conn():
 
 
 def close_conn(_exc=None):
+    """Close this request's database connection, if one was opened."""
     conn = g.pop("conn", None)
     if conn is not None:
         conn.close()
@@ -179,6 +180,7 @@ def choices(conn, sql, params=()):
 
 
 def bank_choices(conn):
+    """Return (bank_id, name) pairs for a food bank dropdown, sorted by name."""
     return choices(conn, "SELECT bank_id, name FROM FoodBank ORDER BY name")
 
 
@@ -202,6 +204,7 @@ def register(bp, number, section, title, sql_type, description,
     MENU.sort(key=lambda e: e["number"])
 
     def view():
+        """Show the option's form (GET), or validate it and run the option (POST)."""
         conn = get_conn()
         form_fields = fields(conn) if callable(fields) else (fields or [])
         values, errors = initial_values(form_fields), {}

@@ -29,10 +29,12 @@ class LoggingConnection(sqlite3.Connection):
     """
 
     def __init__(self, *args, **kwargs):
+        """Open the connection as usual and start an empty statement log."""
         super().__init__(*args, **kwargs)
         self.log = []
 
     def execute(self, sql, params=()):
+        """Record the statement and its bound values, then run it normally."""
         self.log.append((" ".join(sql.split()), tuple(params)))
         return super().execute(sql, params)
 
